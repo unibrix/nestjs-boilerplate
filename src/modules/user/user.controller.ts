@@ -14,11 +14,13 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { UserService } from './user.service';
 import { CreateUserRequestDto } from './dto/create-user.request.dto';
 import { UpdateUserRequestDto } from './dto/update-user.request.dto';
+import { UpdateProfileRequestDto } from './dto/update-profile.request.dto';
 import { UserResponseDto } from './dto/user.response.dto';
 import { JwtAuthGuard, RolesGuard } from '../shared/guards';
 import { Roles, CurrentUser } from '../shared/decorators';
 import { UserRole } from '../shared/enums';
 import { plainToInstance } from 'class-transformer';
+import { User } from './entities/user.entity';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -51,10 +53,22 @@ export class UserController {
   @Get('me')
   @ApiOperation({ summary: 'Get current user profile' })
   @ApiResponse({ status: 200, description: 'Current user profile', type: UserResponseDto })
-  async getProfile(@CurrentUser() user: Express.User): Promise<UserResponseDto> {
-    const currentUser = await this.userService.findOne(user.id);
+  async getProfile(@CurrentUser() user: User): Promise<UserResponseDto> {
+    return plainToInstance(UserResponseDto, user);
+  }
 
-    return plainToInstance(UserResponseDto, currentUser);
+  @Patch('me')
+  @ApiOperation({ summary: 'Update current user profile' })
+  @ApiResponse({ status: 200, description: 'Profile updated successfully', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid request' })
+  @ApiResponse({ status: 401, description: 'Incorrect password' })
+  async updateProfile(
+    @CurrentUser() user: User,
+    @Body() updateProfileDto: UpdateProfileRequestDto,
+  ): Promise<UserResponseDto> {
+    const updatedUser = await this.userService.updateProfile(user.id, updateProfileDto);
+
+    return plainToInstance(UserResponseDto, updatedUser);
   }
 
   @Get(':id')

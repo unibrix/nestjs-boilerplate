@@ -1,18 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { Strategy, VerifyCallback } from 'passport-google-oauth20';
+import { Strategy, StrategyOptions, VerifyCallback } from 'passport-google-oauth20';
 import { ConfigService } from '@nestjs/config';
 import { User } from '@/modules/user/entities/user.entity';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(private readonly configService: ConfigService) {
-    super({
-      clientID: configService.get<string>('google.clientId'),
-      clientSecret: configService.get<string>('google.clientSecret'),
-      callbackURL: configService.get<string>('google.callbackUrl'),
+    const options: StrategyOptions = {
+      clientID: configService.get<string>('google.clientId')!,
+      clientSecret: configService.get<string>('google.clientSecret')!,
+      callbackURL: configService.get<string>('google.callbackUrl')!,
       scope: ['email', 'profile'],
-    });
+    };
+    super(options);
   }
 
   async validate(
