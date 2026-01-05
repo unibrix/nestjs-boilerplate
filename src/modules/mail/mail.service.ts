@@ -36,7 +36,7 @@ export class MailService {
     locale?: string,
   ): Promise<void> {
     const currentLocale = locale || this.defaultLocale;
-    const resetUrl = `${this.configService.get('app.url')}/reset-password?token=${resetToken}`;
+    const resetUrl = `${this.configService.get('app.frontendUrl')}/auth/reset-password?token=${resetToken}`;
 
     await this.mailerService.sendMail({
       to,
@@ -56,7 +56,7 @@ export class MailService {
     locale?: string,
   ): Promise<void> {
     const currentLocale = locale || this.defaultLocale;
-    const verificationUrl = `${this.configService.get('app.url')}/verify-email?token=${verificationToken}`;
+    const verificationUrl = `${this.configService.get('app.frontendUrl')}/auth/verify-email?token=${verificationToken}`;
 
     await this.mailerService.sendMail({
       to,

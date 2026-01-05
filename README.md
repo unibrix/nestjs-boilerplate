@@ -39,48 +39,6 @@ A comprehensive NestJS starter boilerplate with TypeORM, PostgreSQL, JWT & Googl
   - MailCatcher for email testing
   - Adminer for database management
 
-## Project Structure
-
-```
-src/
-├── modules/
-│   ├── auth/                 # Authentication module
-│   │   ├── dto/             # DTOs (signup.request.dto.ts, login.response.dto.ts, etc.)
-│   │   ├── strategies/      # Passport strategies (JWT, Google)
-│   │   ├── auth.controller.ts
-│   │   ├── auth.service.ts
-│   │   └── auth.module.ts
-│   ├── user/                # User management module
-│   │   ├── dto/            # DTOs (create-user.request.dto.ts, user.response.dto.ts, etc.)
-│   │   ├── entities/       # TypeORM entities
-│   │   ├── user.controller.ts
-│   │   ├── user.service.ts
-│   │   └── user.module.ts
-│   ├── mail/               # Email service module
-│   │   ├── templates/      # Email templates (en/, uk/)
-│   │   ├── mail.service.ts
-│   │   └── mail.module.ts
-│   ├── database/           # Database configuration
-│   │   ├── migrations/     # TypeORM migrations
-│   │   ├── data-source.ts  # Data source configuration
-│   │   └── database.module.ts
-│   ├── shared/             # Shared utilities
-│   │   ├── decorators/     # Custom decorators (@CurrentUser, @Roles, @Public)
-│   │   ├── guards/         # Guards (JwtAuthGuard, RolesGuard)
-│   │   ├── enums/          # Enums (UserRole, AuthProvider)
-│   │   ├── exceptions/     # Custom exceptions
-│   │   ├── interfaces/     # Interfaces
-│   │   └── shared.module.ts
-│   └── config/             # Configuration files
-│       ├── app.config.ts
-│       ├── database.config.ts
-│       ├── jwt.config.ts
-│       ├── google.config.ts
-│       └── mail.config.ts
-├── types/                  # TypeScript type definitions
-├── app.module.ts
-└── main.ts
-```
 
 ## Prerequisites
 
@@ -276,6 +234,101 @@ async login() {
   // Anyone can access this endpoint
 }
 ```
+
+### Advanced Authorization with Voters
+
+For more flexible and complex authorization logic beyond simple role-based guards, consider using [nestjs-voter](https://github.com/RobinCK/nestjs-voter).
+
+**Why use Voters?**
+
+- Data-aware authorization (inspect returned data before granting access)
+- Separate authorization logic from business logic
+- Reusable authorization rules across multiple endpoints
+- Support for resource-based permissions (e.g., "user can edit their own post")
+- Type-safe authorization with IDE autocompletion
+- Both pre and post-authorization checks
+
+**Installation:**
+
+```bash
+npm install nestjs-voter
+```
+
+**Module Setup:**
+
+```typescript
+import { VoterModule } from 'nestjs-voter';
+
+@Module({
+  imports: [VoterModule],
+})
+export class AppModule {}
+```
+
+**Example Usage:**
+
+```typescript
+// Define a voter
+import { Injectable } from '@nestjs/common';
+import { BaseVoter, VoterContext } from 'nestjs-voter';
+
+@Injectable()
+export class PostVoter extends BaseVoter<Post> {
+  supports(data: any): boolean {
+    return data instanceof Post;
+  }
+
+  async vote(context: VoterContext<any, Post, any>): Promise<boolean> {
+    const { data, auth } = context;
+
+    // Admin can access any post
+    if (auth.user.role === UserRole.ADMIN) {
+      return true;
+    }
+
+    // User can only access their own posts
+    return data.authorId === auth.user.id;
+  }
+
+  async canCreate(context: VoterContext<any, null, any>): Promise<boolean> {
+    // Only authenticated users can create posts
+    return !!context.auth.user;
+  }
+}
+
+// Use in controller
+@Controller('posts')
+export class PostsController {
+  // Pre-authorization: check before method executes
+  @Post()
+  @PreAuthVoterMethod(PostVoter, 'canCreate')
+  async createPost(@Body() dto: CreatePostDto) {
+    // Only accessible if voter grants access
+  }
+
+  // Post-authorization: check after data is fetched
+  @Get(':id')
+  @PostAuthVoter(PostVoter)
+  async getPost(@Param('id') id: string): Promise<Post> {
+    // Authorization happens after post is fetched
+    return this.postsService.findOne(id);
+  }
+
+  // Inline voter function
+  @Patch(':id')
+  @PreAuthVoter((context) => context.auth.user.role === 'admin')
+  async updatePost(@Param('id') id: string, @Body() dto: UpdatePostDto) {
+    // Only admins can update
+  }
+}
+```
+
+**When to use Pre vs Post authorization:**
+
+- **Pre-authorization** (`@PreAuthVoter`, `@PreAuthVoterMethod`): Validate permissions before database queries; decision doesn't depend on returned data
+- **Post-authorization** (`@PostAuthVoter`, `@PostAuthVoterMethod`): Authorization depends on actual data being accessed; need to inspect resource properties
+
+See the [nestjs-voter documentation](https://github.com/RobinCK/nestjs-voter) for more advanced use cases.
 
 ## Google OAuth Setup
 

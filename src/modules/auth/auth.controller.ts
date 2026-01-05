@@ -7,6 +7,9 @@ import { SignupRequestDto } from './dto/signup.request.dto';
 import { SignupResponseDto } from './dto/signup.response.dto';
 import { LoginRequestDto } from './dto/login.request.dto';
 import { LoginResponseDto } from './dto/login.response.dto';
+import { ForgotPasswordRequestDto } from './dto/forgot-password.request.dto';
+import { ResetPasswordRequestDto } from './dto/reset-password.request.dto';
+import { GoogleTokenRequestDto } from './dto/google-token.request.dto';
 import { Public } from '../shared/decorators';
 import { plainToInstance } from 'class-transformer';
 import { UserResponseDto } from '../user/dto/user.response.dto';
@@ -81,5 +84,46 @@ export class AuthController {
       accessToken,
       user: plainToInstance(UserResponseDto, user),
     };
+  }
+
+  @Public()
+  @Post('google/token')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify Google access token and login' })
+  @ApiResponse({ status: 200, description: 'Google login successful', type: LoginResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid Google token' })
+  async googleTokenLogin(@Body() googleTokenDto: GoogleTokenRequestDto): Promise<LoginResponseDto> {
+    const { user, accessToken } = await this.authService.verifyGoogleToken(googleTokenDto);
+
+    return {
+      accessToken,
+      user: plainToInstance(UserResponseDto, user),
+    };
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request password reset' })
+  @ApiResponse({ status: 200, description: 'Password reset email sent' })
+  @ApiResponse({ status: 400, description: 'Invalid request' })
+  async forgotPassword(
+    @Body() forgotPasswordDto: ForgotPasswordRequestDto,
+  ): Promise<{ message: string }> {
+    await this.authService.forgotPassword(forgotPasswordDto);
+    return { message: 'If the email exists, a password reset link has been sent' };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset password with token' })
+  @ApiResponse({ status: 200, description: 'Password reset successful' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  async resetPassword(
+    @Body() resetPasswordDto: ResetPasswordRequestDto,
+  ): Promise<{ message: string }> {
+    await this.authService.resetPassword(resetPasswordDto);
+    return { message: 'Password has been reset successfully' };
   }
 }

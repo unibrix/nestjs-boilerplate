@@ -8,19 +8,13 @@ WORKDIR /usr/src/app
 
 FROM base as deps
 
-RUN --mount=type=bind,source=package.json,target=package.json \
-    --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev
+RUN npm install -g npm@11
 
-COPY package.json .
+COPY package.json package-lock.json ./
+
+RUN npm install --frozen-lockfile
 
 FROM deps as build
-
-RUN --mount=type=bind,source=package.json,target=package.json \
-    --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=cache,target=/root/.npm \
-    npm ci
 
 COPY . .
 RUN npm run build
